@@ -3,7 +3,7 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import type { ChatMessage } from "@/lib/chat-storage";
 import { EmojiPanel, StickerPanel } from "./emoji-panel";
-import { ArrowDownToLine, CheckCircle2, ChevronLeft, Download, Forward, Pencil, Puzzle, Quote, RotateCcw, Star, Trash2, Type, Undo2 } from "lucide-react";
+import { ArrowDownToLine, CheckCircle2, Download, Forward, Pencil, Puzzle, Quote, RotateCcw, Star, Trash2, Type, Undo2 } from "lucide-react";
 import "./ios-message-menu.css";
 
 const MORE_ICONS: Record<string, typeof Puzzle> = { "引用": Quote, "编辑": Pencil, "编辑回复": Pencil, "转文字": Type, "收藏语音": Star, "取消收藏": Star, "下载语音": Download, "多选": CheckCircle2, "转发": Forward, "撤回消息": Undo2, "重试以下": RotateCcw, "删除": Trash2, "删除以下": ArrowDownToLine };
@@ -35,7 +35,6 @@ const ICONS = {
     copy: <Icon d="M8 6V4a2 2 0 0 1 2-2h5l5 5v9a2 2 0 0 1-2 2h-2M14 2v4a2 2 0 0 0 2 2h4M5 6h5l5 5v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2zM9 6v4a2 2 0 0 0 2 2h4" />,
     translate: <Icon><path d="M13 9V5a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h1v3l4-3" /><path d="M11 9h9a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2h-1v3l-4-3h-4a2 2 0 0 1-2-2v-6a2 2 0 0 1 2-2z" fill="currentColor" /><text x="4" y="11" fontSize="8" fill="currentColor" stroke="none" fontWeight="700">A</text><text x="11.500" y="17.500" fontSize="8" fill="#fff" stroke="none">文</text></Icon>,
     select: <Icon d="M6 3v14a2 2 0 0 0 2 2h10M6 6h10a2 2 0 0 1 2 2v13"><circle cx="6" cy="3" r="1.800" fill="currentColor" /><circle cx="18" cy="21" r="1.800" fill="currentColor" /></Icon>,
-    more: <Icon><circle cx="12" cy="12" r="10" />{[7.500, 12, 16.500].map(x => <circle key={x} cx={x} cy="12" r="1.200" fill="currentColor" stroke="none" />)}</Icon>,
 };
 
 export function MessageDecor({ message }: { message: ChatMessage }) {
@@ -46,7 +45,7 @@ export function MessageDecor({ message }: { message: ChatMessage }) {
 }
 
 export function IosMessageMenu(p: Props) {
-    const [view, setView] = useState<"main" | "more" | "react" | "emoji" | "sticker">("main");
+    const [view, setView] = useState<"main" | "react" | "emoji" | "sticker">("main");
     const rootRef = useRef<HTMLDivElement>(null);
     const stageRef = useRef<HTMLDivElement>(null);
     const panelRef = useRef<HTMLDivElement>(null);
@@ -104,6 +103,14 @@ export function IosMessageMenu(p: Props) {
             <span className="ios-menu-icon">{icon}</span>{label}
         </button>
     );
+    const moreRow = (item: IosMenuItem) => {
+        const ItemIcon = MORE_ICONS[item.label] || Puzzle;
+        return row(item.label, run(item.onClick), <ItemIcon size={21} strokeWidth={1.7} />, item.danger);
+    };
+    const topLabels = new Set(["编辑", "编辑回复", "删除", "删除以下"]);
+    const topMoreItems = p.more.filter(item => topLabels.has(item.label));
+    const quoteItem = p.more.find(item => item.label === "引用");
+    const restMoreItems = p.more.filter(item => !topLabels.has(item.label) && item.label !== "引用");
 
     return (
         <div ref={rootRef} className="ios-menu-overlay" data-role={p.message.role}
@@ -126,20 +133,14 @@ export function IosMessageMenu(p: Props) {
                 <div ref={panelRef} className={view === "emoji" || view === "sticker" ? "ios-menu ios-menu-wide" : "ios-menu"}>
                     {p.system && p.more.map(a => row(a.label, run(a.onClick), null, a.danger))}
                     {!p.system && (view === "main" || view === "react") && (<>
-                        {row("附加贴纸", () => setView("sticker"), ICONS.sticker)}
-                        <hr />
+                        {topMoreItems.map(moreRow)}
+                        {topMoreItems.length > 0 && <hr />}
+                        {quoteItem && moreRow(quoteItem)}
                         {row("拷贝", run(p.onCopy), ICONS.copy)}
                         {row("翻译", run(p.onTranslate), ICONS.translate)}
                         {row("选择", run(p.onSelectText), ICONS.select)}
-                        {row("更多…", () => setView("more"), ICONS.more)}
-                    </>)}
-                    {view === "more" && (<>
-                        {row("返回", () => setView("main"), <ChevronLeft size={22} strokeWidth={1.7} />)}
-                        <hr />
-                        {p.more.map(item => {
-                            const ItemIcon = MORE_ICONS[item.label] || Puzzle;
-                            return row(item.label, run(item.onClick), <ItemIcon size={21} strokeWidth={1.7} />, item.danger);
-                        })}
+                        {restMoreItems.map(moreRow)}
+                        {row("附加贴纸", () => setView("sticker"), ICONS.sticker)}
                     </>)}
                     {view === "emoji" && <EmojiPanel onSelect={e => run(() => p.onReact(e))()} />}
                     {view === "sticker" && (<>
